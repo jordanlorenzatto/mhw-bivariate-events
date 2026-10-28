@@ -57,9 +57,31 @@ def resample_daily(data, var=None):
     return daily.sel(time=~is_feb29)
 
 
-def noleap_dayofyear(time):
+def noleap_dayofyear(time, start="1981-01-01"):
     """Return a 1...365 day-of-year coordinate. 
     Shift dates back if after Feb 28 in a leap year."""
+
+    if np.issubdtype(time.dtype, np.number):
+        dates = (
+            np.datetime64(start, "D")
+            + time.to_numpy().astype("timedelta64[D]")
+        )
+        doy = (
+            dates
+            - dates.astype("datetime64[Y]")
+            + np.timedelta64(1, "D")
+        ).astype(int)
+        month = (dates.astype("datetime64[M]").astype(int) % 12) + 1
+        year = dates.astype("datetime64[Y]").astype(int) + 1970
+        is_leap = (year % 4 == 0) & ((year % 100 != 0) | (year % 400 == 0))
+        result = np.where(is_leap & (month > 2), doy - 1, doy)
+
+        return xr.DataArray(
+            result,
+            dims=time.dims,
+            coords=time.coords,
+            name="dayofyear",
+        )
 
     doy = time.dt.dayofyear
 
